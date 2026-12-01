@@ -157,3 +157,29 @@ public class PlataConfiguration : IEntityTypeConfiguration<Plata>
         b.HasOne(x => x.Abonament).WithMany(x => x.Plati).HasForeignKey(x => x.AbonamentId).OnDelete(DeleteBehavior.SetNull);
     }
 }
+
+public class TerenIndisponibilConfiguration : IEntityTypeConfiguration<TerenIndisponibil>
+{
+    public void Configure(EntityTypeBuilder<TerenIndisponibil> b)
+    {
+        b.ToTable("terenuri_indisponibile");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).HasColumnName("id").ValueGeneratedOnAdd();
+        b.Property(x => x.TerenId).HasColumnName("teren_id").IsRequired();
+        b.Property(x => x.DataStart).HasColumnName("data_start").IsRequired();
+        b.Property(x => x.DataEnd).HasColumnName("data_end").IsRequired();
+        b.Property(x => x.Motiv).HasColumnName("motiv").IsRequired().HasMaxLength(500);
+        b.Property(x => x.CreatedByAdminId).HasColumnName("created_by_admin_id").IsRequired();
+        b.Property(x => x.CreatedAt).HasColumnName("created_at").IsRequired();
+
+        b.HasOne(x => x.Teren)
+            .WithMany(x => x.Indisponibilitati)
+            .HasForeignKey(x => x.TerenId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        b.HasOne(x => x.CreatedByAdmin)
+            .WithMany()
+            .HasForeignKey(x => x.CreatedByAdminId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+}

@@ -48,6 +48,7 @@ public class Teren
 
     public ComplexeSportive Complex { get; set; } = null!;
     public ICollection<Rezervare> Rezervari { get; set; } = new List<Rezervare>();
+    public ICollection<TerenIndisponibil> Indisponibilitati { get; set; } = new List<TerenIndisponibil>();
 }
 
 public class Utilizator
@@ -138,4 +139,18 @@ public class Plata
     public Utilizator Utilizator { get; set; } = null!;
     public Rezervare? Rezervare { get; set; }
     public Abonament? Abonament { get; set; }
+}
+
+public class TerenIndisponibil
+{
+    public int Id { get; set; }
+    public int TerenId { get; set; }
+    public DateTime DataStart { get; set; }
+    public DateTime DataEnd { get; set; }
+    public string Motiv { get; set; } = string.Empty;
+    public int CreatedByAdminId { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+    public Teren Teren { get; set; } = null!;
+    public Utilizator CreatedByAdmin { get; set; } = null!;
 }

@@ -1,5 +1,8 @@
+using System.Security.Cryptography;
+using System.Text;
 using CampusBooking.Infrastructure.Entities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 
 namespace CampusBooking.Infrastructure.Services;
 
@@ -7,15 +10,20 @@ namespace CampusBooking.Infrastructure.Services;
 public class DbSeeder : IDbSeeder
 {
     private readonly AppDbContext _db;
+    private readonly IConfiguration _config;
 
-    public DbSeeder(AppDbContext db)
+    public DbSeeder(AppDbContext db, IConfiguration config)
     {
         _db = db;
+        _config = config;
     }
 
     /// <inheritdoc />
     public async Task SeedAsync(CancellationToken ct = default)
     {
+        // 0. Seed idempotent pentru contul ADMIN (rulează mereu, chiar dacă există deja date)
+        await SeedAdminAsync(ct);
+
         // Idempotent: do nothing if the complex table already has data.
         if (await _db.ComplexeSportive.AnyAsync(ct))
         {
@@ -185,6 +193,32 @@ public class DbSeeder : IDbSeeder
         };
         _db.Abonamente.AddRange(abonamente);
 
+        await _db.SaveChangesAsync(ct);
+    }
+
+    private async Task SeedAdminAsync(CancellationToken ct)
+    {
+        if (await _db.Utilizatori.AnyAsync(u => u.Rol == RolUtilizator.ADMIN, ct))
+        {
+            return;
+        }
+
+        var adminEmail = _config["AdminSeed:Email"] ?? "admin@campusbooking.ro";
+        var adminPassword = _config["AdminSeed:Password"] ?? "AdminPassword123!";
+        var passwordHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(adminPassword)));
+
+        var admin = new Utilizator
+        {
+            Nume = "Admin",
+            Prenume = "System",
+            Email = adminEmail,
+            ParolaHash = passwordHash,
+            Telefon = "0700000000",
+            Rol = RolUtilizator.ADMIN,
+            DataInregistrare = DateTime.UtcNow
+        };
+
+        _db.Utilizatori.Add(admin);
         await _db.SaveChangesAsync(ct);
     }
 }
