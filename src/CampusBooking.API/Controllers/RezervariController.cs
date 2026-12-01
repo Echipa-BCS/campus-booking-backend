@@ -60,15 +60,17 @@ public class RezervariController : ControllerBase
     }
 
     /// <summary>
-    /// Returns available sports equipment items, optionally filtered by complex.
+    /// Returns available sports equipment items, optionally filtered by complex, court, or sport type.
     /// </summary>
     [HttpGet("echipamente")]
     [HttpGet("/api/echipamente")]
     public async Task<IResult> GetEchipamente(
         [FromQuery] int? complexId,
+        [FromQuery] int? terenId,
+        [FromQuery] string? tipSport,
         CancellationToken ct = default)
     {
-        var equipment = await _rezervareService.GetEchipamenteAsync(complexId, ct);
+        var equipment = await _rezervareService.GetEchipamenteAsync(complexId, terenId, tipSport, ct);
         return Results.Json(equipment, statusCode: 200);
     }
 

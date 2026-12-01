@@ -40,9 +40,11 @@ public interface IRezervareService
         CancellationToken ct = default);
 
     /// <summary>
-    /// Returns all available sports equipment items, optionally filtered by complex.
+    /// Returns all available sports equipment items, optionally filtered by complex, court, or sport type.
     /// </summary>
     Task<IReadOnlyList<EchipamentDto>> GetEchipamenteAsync(
         int? complexId = null,
+        int? terenId = null,
+        string? tipSport = null,
         CancellationToken ct = default);
 }

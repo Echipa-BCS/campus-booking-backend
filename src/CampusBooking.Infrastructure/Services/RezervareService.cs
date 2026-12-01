@@ -83,6 +83,18 @@ public class RezervareService : IRezervareService
                 return (false, null, UnavailableMessage);
             }
 
+            var blocajActiv = await _db.TerenuriIndisponibile
+                .AsNoTracking()
+                .FirstOrDefaultAsync(b => b.TerenId == req.TerenId
+                    && b.DataStart < req.DataEnd
+                    && b.DataEnd > req.DataStart, ct);
+
+            if (blocajActiv is not null)
+            {
+                await tx.RollbackAsync(ct);
+                return (false, null, $"Terenul este indisponibil în intervalul selectat: {blocajActiv.Motiv}");
+            }
+
             var utilizator = await _db.Utilizatori
                 .FirstOrDefaultAsync(u => u.Id == req.UtilizatorId, ct);
 
@@ -183,7 +195,7 @@ public class RezervareService : IRezervareService
                 return (false, null, "Rezervarea temporară a expirat.");
             }
 
-            // Step 4: load the equipment and check stock.
+            // Step 4: load the equipment and check compatibility and stock.
             var echipament = await _db.Echipamente
                 .FirstOrDefaultAsync(e => e.Id == req.EchipamentId, ct);
 
@@ -191,6 +203,19 @@ public class RezervareService : IRezervareService
             {
                 await tx.RollbackAsync(ct);
                 return (false, null, "Echipamentul nu a fost găsit.");
+            }
+
+            // Compatibility validation between equipment and court/sport
+            if (rezervare.Teren is not null)
+            {
+                var isSportCompatible = string.Equals(echipament.TipSport, "GENERAL", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(echipament.TipSport, rezervare.Teren.TipSport, StringComparison.OrdinalIgnoreCase);
+
+                if (echipament.ComplexId != rezervare.Teren.ComplexId || !isSportCompatible)
+                {
+                    await tx.RollbackAsync(ct);
+                    return (false, null, "Acest echipament nu este compatibil cu terenul/sportul selectat.");
+                }
             }
 
             var existingEntry = rezervare.RezervareEchipamente
@@ -301,8 +326,7 @@ public class RezervareService : IRezervareService
             query = query.Where(r => r.TerenId == terenId.Value);
         }
 
-        return await query
-            .OrderBy(r => r.DataStart)
+        var rezervariSlots = await query
             .Select(r => new OccupiedSlotDto
             {
                 Id = r.Id,
@@ -314,17 +338,65 @@ public class RezervareService : IRezervareService
                 DataExpirareBlocaj = r.DataExpirareBlocaj,
             })
             .ToListAsync(ct);
+
+        var blocajeQuery = _db.TerenuriIndisponibile
+            .AsNoTracking()
+            .Where(b => b.DataStart < dayEnd && b.DataEnd > dayStart);
+
+        if (terenId.HasValue)
+        {
+            blocajeQuery = blocajeQuery.Where(b => b.TerenId == terenId.Value);
+        }
+
+        var blocajeSlots = await blocajeQuery
+            .Select(b => new OccupiedSlotDto
+            {
+                Id = -b.Id,
+                TerenId = b.TerenId,
+                UtilizatorId = b.CreatedByAdminId,
+                DataStart = b.DataStart,
+                DataEnd = b.DataEnd,
+                Stare = "INDISPONIBIL",
+                DataExpirareBlocaj = null,
+            })
+            .ToListAsync(ct);
+
+        return rezervariSlots
+            .Concat(blocajeSlots)
+            .OrderBy(s => s.DataStart)
+            .ToList();
     }
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<EchipamentDto>> GetEchipamenteAsync(
         int? complexId = null,
+        int? terenId = null,
+        string? tipSport = null,
         CancellationToken ct = default)
     {
-        var query = _db.Echipamente.AsNoTracking();
-        if (complexId.HasValue)
+        var targetComplexId = complexId;
+        var targetTipSport = tipSport;
+
+        if (terenId.HasValue)
         {
-            query = query.Where(e => e.ComplexId == complexId.Value);
+            var teren = await _db.Terenuri.AsNoTracking().FirstOrDefaultAsync(t => t.Id == terenId.Value, ct);
+            if (teren is not null)
+            {
+                targetComplexId = teren.ComplexId;
+                targetTipSport = teren.TipSport;
+            }
+        }
+
+        var query = _db.Echipamente.AsNoTracking();
+        if (targetComplexId.HasValue)
+        {
+            query = query.Where(e => e.ComplexId == targetComplexId.Value);
+        }
+
+        if (!string.IsNullOrWhiteSpace(targetTipSport))
+        {
+            query = query.Where(e => EF.Functions.Like(e.TipSport, targetTipSport)
+                || EF.Functions.Like(e.TipSport, "GENERAL"));
         }
 
         return await query
