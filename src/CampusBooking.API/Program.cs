@@ -26,6 +26,9 @@ builder.Services.AddScoped<IPlataService, PlataService>();
 // Auth service
 builder.Services.AddScoped<IAuthService, AuthService>();
 
+// Admin service
+builder.Services.AddScoped<IAdminService, AdminService>();
+
 // Database seeder
 builder.Services.AddScoped<IDbSeeder, DbSeeder>();
 

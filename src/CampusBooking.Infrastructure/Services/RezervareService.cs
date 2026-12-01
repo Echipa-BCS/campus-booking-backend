@@ -27,7 +27,8 @@ public class RezervareService : IRezervareService
     /// <list type="number">
     /// <item><description>Capture <see cref="DateTime.UtcNow"/> as the reference timestamp.</description></item>
     /// <item><description>Check availability: a conflict exists when another reservation for the same
-    /// <see cref="Entities.Teren"/> overlaps the requested interval and is not already free.
+    /// <see cref="Entities.Teren"/> overlaps the requested interval and is not already free,
+    /// or when an administrative unavailability block (<see cref="TerenIndisponibil"/>) overlaps it.
     /// Overlap: existing.DataStart &lt; req.DataEnd && existing.DataEnd &gt; req.DataStart.
     /// Conflicting statuses: <see cref="StareRezervare.TEMPORAR_BLOCATA"/> (not yet expired) and
     /// <see cref="StareRezervare.CONFIRMATA"/>. Expired temporary locks
@@ -42,7 +43,7 @@ public class RezervareService : IRezervareService
     /// <param name="ct">Cancellation token.</param>
     /// <returns>
     /// <see langword="true"/> with the mapped response when the slot was available;
-    /// otherwise <see langword="false"/> with <see cref="UnavailableMessage"/>.
+    /// otherwise <see langword="false"/> with an error message.
     /// </returns>
     public async Task<(bool IsAvailable, TemporaryReservationResponse? Reservation, string? ErrorMessage)> ReserveTemporarilyAsync(
         TemporaryReservationRequest req,
@@ -81,6 +82,17 @@ public class RezervareService : IRezervareService
             {
                 // Slot is not free: return without committing so the transaction rolls back.
                 return (false, null, UnavailableMessage);
+            }
+
+            var blocajActiv = await _db.TerenuriIndisponibile
+                .AsNoTracking()
+                .FirstOrDefaultAsync(b => b.TerenId == req.TerenId
+                    && b.DataStart < req.DataEnd
+                    && b.DataEnd > req.DataStart, ct);
+
+            if (blocajActiv is not null)
+            {
+                return (false, null, $"Terenul este indisponibil în intervalul selectat: {blocajActiv.Motiv}");
             }
 
             var utilizator = await _db.Utilizatori
@@ -297,8 +309,7 @@ public class RezervareService : IRezervareService
             query = query.Where(r => r.TerenId == terenId.Value);
         }
 
-        return await query
-            .OrderBy(r => r.DataStart)
+        var rezervariSlots = await query
             .Select(r => new OccupiedSlotDto
             {
                 Id = r.Id,
@@ -310,6 +321,33 @@ public class RezervareService : IRezervareService
                 DataExpirareBlocaj = r.DataExpirareBlocaj,
             })
             .ToListAsync(ct);
+
+        var blocajeQuery = _db.TerenuriIndisponibile
+            .AsNoTracking()
+            .Where(b => b.DataStart < dayEnd && b.DataEnd > dayStart);
+
+        if (terenId.HasValue)
+        {
+            blocajeQuery = blocajeQuery.Where(b => b.TerenId == terenId.Value);
+        }
+
+        var blocajeSlots = await blocajeQuery
+            .Select(b => new OccupiedSlotDto
+            {
+                Id = -b.Id,
+                TerenId = b.TerenId,
+                UtilizatorId = b.CreatedByAdminId,
+                DataStart = b.DataStart,
+                DataEnd = b.DataEnd,
+                Stare = "INDISPONIBIL",
+                DataExpirareBlocaj = null,
+            })
+            .ToListAsync(ct);
+
+        return rezervariSlots
+            .Concat(blocajeSlots)
+            .OrderBy(s => s.DataStart)
+            .ToList();
     }
 
     /// <inheritdoc />
