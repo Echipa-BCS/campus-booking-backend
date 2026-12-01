@@ -331,6 +331,50 @@ namespace CampusBooking.Infrastructure.Migrations
                     b.ToTable("terenuri", (string)null);
                 });
 
+            modelBuilder.Entity("CampusBooking.Infrastructure.Entities.TerenIndisponibil", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("id");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("created_at");
+
+                    b.Property<int>("CreatedByAdminId")
+                        .HasColumnType("int")
+                        .HasColumnName("created_by_admin_id");
+
+                    b.Property<DateTime>("DataEnd")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("data_end");
+
+                    b.Property<DateTime>("DataStart")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("data_start");
+
+                    b.Property<string>("Motiv")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)")
+                        .HasColumnName("motiv");
+
+                    b.Property<int>("TerenId")
+                        .HasColumnType("int")
+                        .HasColumnName("teren_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedByAdminId");
+
+                    b.HasIndex("TerenId");
+
+                    b.ToTable("terenuri_indisponibile", (string)null);
+                });
+
             modelBuilder.Entity("CampusBooking.Infrastructure.Entities.Utilizator", b =>
                 {
                     b.Property<int>("Id")
@@ -482,6 +526,25 @@ namespace CampusBooking.Infrastructure.Migrations
                     b.Navigation("Complex");
                 });
 
+            modelBuilder.Entity("CampusBooking.Infrastructure.Entities.TerenIndisponibil", b =>
+                {
+                    b.HasOne("CampusBooking.Infrastructure.Entities.Utilizator", "CreatedByAdmin")
+                        .WithMany()
+                        .HasForeignKey("CreatedByAdminId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("CampusBooking.Infrastructure.Entities.Teren", "Teren")
+                        .WithMany("Indisponibilitati")
+                        .HasForeignKey("TerenId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("CreatedByAdmin");
+
+                    b.Navigation("Teren");
+                });
+
             modelBuilder.Entity("CampusBooking.Infrastructure.Entities.Abonament", b =>
                 {
                     b.Navigation("Plati");
@@ -508,6 +571,8 @@ namespace CampusBooking.Infrastructure.Migrations
 
             modelBuilder.Entity("CampusBooking.Infrastructure.Entities.Teren", b =>
                 {
+                    b.Navigation("Indisponibilitati");
+
                     b.Navigation("Rezervari");
                 });
 

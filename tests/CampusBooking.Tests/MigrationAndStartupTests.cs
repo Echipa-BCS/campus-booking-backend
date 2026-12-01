@@ -29,6 +29,7 @@ public sealed class MigrationAndStartupTests
         var pending = (await db.Database.GetPendingMigrationsAsync()).ToList();
 
         Assert.Contains("20261123092828_InitialCreate", applied);
+        Assert.Contains("20261201142535_AddTerenIndisponibil", applied);
         Assert.Empty(pending);
     }
 
@@ -70,7 +71,7 @@ public sealed class MigrationAndStartupTests
             Assert.Equal(1, await db.ComplexeSportive.CountAsync());
             Assert.Equal(4, await db.Terenuri.CountAsync());
             Assert.Equal(4, await db.Echipamente.CountAsync());
-            Assert.Equal(3, await db.Utilizatori.CountAsync());
+            Assert.Equal(4, await db.Utilizatori.CountAsync());
             Assert.Equal(2, await db.Abonamente.CountAsync());
         }
     }
@@ -85,7 +86,10 @@ public sealed class MigrationAndStartupTests
         using (var scope = _factory.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            await db.Database.ExecuteSqlRawAsync("DELETE FROM `__EFMigrationsHistory`;");
+            await db.Database.ExecuteSqlRawAsync("""
+                DROP TABLE IF EXISTS `terenuri_indisponibile`;
+                DELETE FROM `__EFMigrationsHistory`;
+                """);
         }
 
         using (var scope = _factory.CreateScope())
@@ -113,7 +117,7 @@ public sealed class MigrationAndStartupTests
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             await db.Database.ExecuteSqlRawAsync("""
                 SET FOREIGN_KEY_CHECKS = 0;
-                DROP TABLE IF EXISTS `plati`, `rezervare_echipamente`, `abonamente`, `echipamente`, `rezervari`, `terenuri`, `utilizatori`, `complexe_sportive`, `__EFMigrationsHistory`;
+                DROP TABLE IF EXISTS `terenuri_indisponibile`, `plati`, `rezervare_echipamente`, `abonamente`, `echipamente`, `rezervari`, `terenuri`, `utilizatori`, `complexe_sportive`, `__EFMigrationsHistory`;
                 SET FOREIGN_KEY_CHECKS = 1;
                 CREATE TABLE `complexe_sportive` (
                     `Id` int NOT NULL AUTO_INCREMENT,
