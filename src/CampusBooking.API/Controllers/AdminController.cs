@@ -7,7 +7,7 @@ using System.Security.Claims;
 namespace CampusBooking.API.Controllers;
 
 /// <summary>
-/// Endpoint-uri administrative pentru gestionarea terenurilor și a intervalelor de indisponibilitate.
+/// Endpoint-uri administrative pentru gestionarea terenurilor, intervalelor de indisponibilitate, rezervărilor și echipamentelor.
 /// </summary>
 [ApiController]
 [Route("api/admin")]
@@ -21,6 +21,10 @@ public class AdminController : ControllerBase
     {
         _adminService = adminService;
     }
+
+    // =========================================================================
+    // Terenuri & Blocaje (BCS-20)
+    // =========================================================================
 
     /// <summary>
     /// Returnează lista intervalelor blocate (TerenIndisponibil), filtrabile după teren și interval de timp.
@@ -130,5 +134,176 @@ public class AdminController : ControllerBase
         }
 
         return Ok(teren);
+    }
+
+    // =========================================================================
+    // Rezervări (BCS-24)
+    // =========================================================================
+
+    /// <summary>
+    /// Listează toate rezervările (cu utilizator, teren, complex și echipamente), cu filtre opționale și paginare.
+    /// </summary>
+    [HttpGet("rezervari")]
+    [ProducesResponseType(typeof(PagedRezervariResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> GetRezervari(
+        [FromQuery] string? stare = null,
+        [FromQuery] int? terenId = null,
+        [FromQuery] int? complexId = null,
+        [FromQuery] DateTime? from = null,
+        [FromQuery] DateTime? to = null,
+        [FromQuery] string? search = null,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken ct = default)
+    {
+        var (success, errorMessage, data) = await _adminService.GetRezervariAsync(
+            stare, terenId, complexId, from, to, search, page, pageSize, ct);
+
+        if (!success)
+        {
+            return BadRequest(new { error = errorMessage });
+        }
+
+        return Ok(data);
+    }
+
+    /// <summary>
+    /// Anulează administrativ o rezervare activă, restaurând stocul de echipamente și returnând 1 ședință pe abonament.
+    /// </summary>
+    [HttpPut("rezervari/{id:int}/cancel")]
+    [ProducesResponseType(typeof(AdminRezervareActionResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> CancelRezervare(
+        int id,
+        CancellationToken ct = default)
+    {
+        var (statusCode, errorMessage, data) = await _adminService.CancelRezervareAsync(id, ct);
+
+        return statusCode switch
+        {
+            200 => Ok(data),
+            404 => NotFound(new { error = errorMessage }),
+            _ => BadRequest(new { error = errorMessage })
+        };
+    }
+
+    /// <summary>
+    /// Actualizează manual statusul unei rezervări (ex. CONFIRMATA, FINALIZATA).
+    /// </summary>
+    [HttpPut("rezervari/{id:int}/status")]
+    [ProducesResponseType(typeof(AdminRezervareActionResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> UpdateRezervareStatus(
+        int id,
+        [FromBody] UpdateRezervareStatusRequest req,
+        CancellationToken ct = default)
+    {
+        var (statusCode, errorMessage, data) = await _adminService.UpdateRezervareStatusAsync(id, req.Stare, ct);
+
+        return statusCode switch
+        {
+            200 => Ok(data),
+            404 => NotFound(new { error = errorMessage }),
+            _ => BadRequest(new { error = errorMessage })
+        };
+    }
+
+    // =========================================================================
+    // Echipamente (BCS-24)
+    // =========================================================================
+
+    /// <summary>
+    /// Returnează lista echipamentelor sportive (opțional filtrată după complexId).
+    /// </summary>
+    [HttpGet("echipamente")]
+    [ProducesResponseType(typeof(IReadOnlyList<AdminEchipamentDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> GetEchipamente(
+        [FromQuery] int? complexId = null,
+        CancellationToken ct = default)
+    {
+        var echipamente = await _adminService.GetEchipamenteAsync(complexId, ct);
+        return Ok(echipamente);
+    }
+
+    /// <summary>
+    /// Adaugă un echipament sportiv nou într-un complex.
+    /// </summary>
+    [HttpPost("echipamente")]
+    [ProducesResponseType(typeof(AdminEchipamentDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> CreateEchipament(
+        [FromBody] CreateEchipamentRequest req,
+        CancellationToken ct = default)
+    {
+        var (statusCode, errorMessage, data) = await _adminService.CreateEchipamentAsync(req, ct);
+
+        return statusCode switch
+        {
+            201 => StatusCode(StatusCodes.Status201Created, data),
+            404 => NotFound(new { error = errorMessage }),
+            _ => BadRequest(new { error = errorMessage })
+        };
+    }
+
+    /// <summary>
+    /// Editează datele unui echipament existent (denumire, tip sport, stoc total, tarif).
+    /// </summary>
+    [HttpPut("echipamente/{id:int}")]
+    [ProducesResponseType(typeof(AdminEchipamentDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> UpdateEchipament(
+        int id,
+        [FromBody] UpdateEchipamentRequest req,
+        CancellationToken ct = default)
+    {
+        var (statusCode, errorMessage, data) = await _adminService.UpdateEchipamentAsync(id, req, ct);
+
+        return statusCode switch
+        {
+            200 => Ok(data),
+            404 => NotFound(new { error = errorMessage }),
+            _ => BadRequest(new { error = errorMessage })
+        };
+    }
+
+    /// <summary>
+    /// Șterge un echipament. Returnează 409 Conflict dacă este asociat unor rezervări active sau viitoare.
+    /// </summary>
+    [HttpDelete("echipamente/{id:int}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> DeleteEchipament(
+        int id,
+        CancellationToken ct = default)
+    {
+        var (statusCode, errorMessage) = await _adminService.DeleteEchipamentAsync(id, ct);
+
+        return statusCode switch
+        {
+            204 => NoContent(),
+            404 => NotFound(new { error = errorMessage }),
+            409 => Conflict(new { error = errorMessage }),
+            _ => BadRequest(new { error = errorMessage })
+        };
     }
 }
