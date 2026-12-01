@@ -348,39 +348,41 @@ public class AdminService : IAdminService
         var totalCount = await query.CountAsync(ct);
         var totalPages = totalCount == 0 ? 0 : (int)Math.Ceiling(totalCount / (double)pageSize);
 
-        var items = await query
+        var entities = await query
+            .AsSplitQuery()
             .OrderByDescending(r => r.DataStart)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
-            .Select(r => new AdminRezervareDto
-            {
-                Id = r.Id,
-                CodRezervare = r.CodRezervare,
-                UtilizatorId = r.UtilizatorId,
-                UtilizatorNume = (r.Utilizator.Prenume + " " + r.Utilizator.Nume).Trim(),
-                UtilizatorEmail = r.Utilizator.Email,
-                UtilizatorTelefon = r.Utilizator.Telefon,
-                TerenId = r.TerenId,
-                TerenNume = r.Teren.Nume,
-                TipSport = r.Teren.TipSport,
-                ComplexId = r.Teren.ComplexId,
-                ComplexNume = r.Teren.Complex.Nume,
-                DataStart = r.DataStart,
-                DataEnd = r.DataEnd,
-                DataExpirareBlocaj = r.DataExpirareBlocaj,
-                PretTotal = r.PretTotal,
-                DiscountAplicat = r.DiscountAplicat,
-                Stare = r.Stare.ToString(),
-                Echipamente = r.RezervareEchipamente.Select(re => new RezervareEchipamentResponse
-                {
-                    EchipamentId = re.EchipamentId,
-                    EchipamentDenumire = re.Echipament != null ? re.Echipament.Denumire : string.Empty,
-                    Cantitate = re.Cantitate,
-                    SubtotalPret = re.SubtotalPret,
-                    PretTotalRezervare = r.PretTotal
-                }).ToList()
-            })
             .ToListAsync(ct);
+
+        var items = entities.Select(r => new AdminRezervareDto
+        {
+            Id = r.Id,
+            CodRezervare = r.CodRezervare,
+            UtilizatorId = r.UtilizatorId,
+            UtilizatorNume = (r.Utilizator.Prenume + " " + r.Utilizator.Nume).Trim(),
+            UtilizatorEmail = r.Utilizator.Email,
+            UtilizatorTelefon = r.Utilizator.Telefon,
+            TerenId = r.TerenId,
+            TerenNume = r.Teren.Nume,
+            TipSport = r.Teren.TipSport,
+            ComplexId = r.Teren.ComplexId,
+            ComplexNume = r.Teren.Complex.Nume,
+            DataStart = r.DataStart,
+            DataEnd = r.DataEnd,
+            DataExpirareBlocaj = r.DataExpirareBlocaj,
+            PretTotal = r.PretTotal,
+            DiscountAplicat = r.DiscountAplicat,
+            Stare = r.Stare.ToString(),
+            Echipamente = r.RezervareEchipamente.Select(re => new RezervareEchipamentResponse
+            {
+                EchipamentId = re.EchipamentId,
+                EchipamentDenumire = re.Echipament != null ? re.Echipament.Denumire : string.Empty,
+                Cantitate = re.Cantitate,
+                SubtotalPret = re.SubtotalPret,
+                PretTotalRezervare = r.PretTotal
+            }).ToList()
+        }).ToList();
 
         return (true, null, new PagedRezervariResponse
         {
