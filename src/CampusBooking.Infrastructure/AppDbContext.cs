@@ -15,6 +15,7 @@ public class AppDbContext : DbContext
     public DbSet<RezervareEchipament> RezervareEchipamente => Set<RezervareEchipament>();
     public DbSet<Abonament> Abonamente => Set<Abonament>();
     public DbSet<Plata> Plati => Set<Plata>();
+    public DbSet<TerenIndisponibil> TerenuriIndisponibile => Set<TerenIndisponibil>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
