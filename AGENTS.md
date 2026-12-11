@@ -15,7 +15,7 @@
 - **Data seeding**: `IDbSeeder`/`DbSeeder` service registered scoped, runs on startup (idempotent — no-op if `complexe_sportive` already has data). Seeds:
   - Complex: "Complexul Sportiv USV Suceava", Str. Universității 13, Suceava
   - Courts: Fotbal (60 RON/hr, indoor), Tenis (50 RON/hr, indoor), Baschet (40 RON/hr, outdoor), Volei (35 RON/hr, outdoor)
-  - Equipment: Racheta de teni, Minge de fotbal, Minge de baschet, Vest de echipa (stock + hourly rates)
+  - Equipment: Rachetă de tenis, Minge de fotbal, Minge de baschet, Vestă de echipă (stock + hourly rates)
   - Users: alex.popescu@student.usv.ro (STUDENT), ion.ionescu@usm.ro (PROFESOR), user@gmail.com (USER)
 
 ## Exact commands (run from repo root)
