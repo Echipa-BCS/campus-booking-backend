@@ -107,7 +107,7 @@ public class DbSeeder : IDbSeeder
             new()
             {
                 ComplexId = complex.Id,
-                Denumire = "Racheta de teni",
+                Denumire = "Rachetă de tenis",
                 TipSport = "Tenis",
                 StocTotal = 10,
                 TarifInchirierePerOra = 5.00m
@@ -131,7 +131,7 @@ public class DbSeeder : IDbSeeder
             new()
             {
                 ComplexId = complex.Id,
-                Denumire = "Vest de echipa",
+                Denumire = "Vestă de echipă",
                 TipSport = "Fotbal",
                 StocTotal = 30,
                 TarifInchirierePerOra = 2.00m
