@@ -41,6 +41,7 @@ public interface IRezervareService
 
     /// <summary>
     /// Returns all available sports equipment items, optionally filtered by complex, court, or sport type.
+    /// Returns an empty list when <paramref name="terenId"/> is provided for a non-existent court.
     /// </summary>
     Task<IReadOnlyList<EchipamentDto>> GetEchipamenteAsync(
         int? complexId = null,

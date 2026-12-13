@@ -380,11 +380,13 @@ public class RezervareService : IRezervareService
         if (terenId.HasValue)
         {
             var teren = await _db.Terenuri.AsNoTracking().FirstOrDefaultAsync(t => t.Id == terenId.Value, ct);
-            if (teren is not null)
+            if (teren is null)
             {
-                targetComplexId = teren.ComplexId;
-                targetTipSport = teren.TipSport;
+                return Array.Empty<EchipamentDto>();
             }
+
+            targetComplexId = teren.ComplexId;
+            targetTipSport = teren.TipSport;
         }
 
         var query = _db.Echipamente.AsNoTracking();

@@ -1,3 +1,5 @@
+using System.Net;
+using System.Net.Http.Json;
 using CampusBooking.Infrastructure;
 using CampusBooking.Infrastructure.DTOs;
 using CampusBooking.Infrastructure.Entities;
@@ -211,5 +213,37 @@ public sealed class EquipmentCompatibilityTests
 
         Assert.Contains(results, e => e.Id == data.RacheteTenis.Id);
         Assert.DoesNotContain(results, e => e.Id == data.MingiFotbal.Id);
+    }
+
+    [Fact]
+    public async Task GetEchipamente_FilterByNonExistentTerenId_ReturnsEmpty()
+    {
+        var data = await SeedCompatibilityDataAsync();
+
+        using var scope = _factory.CreateScope();
+        var svc = scope.ServiceProvider.GetRequiredService<IRezervareService>();
+
+        var results = await svc.GetEchipamenteAsync(complexId: null, terenId: 999_999, tipSport: null);
+        Assert.Empty(results);
+
+        var resultsWithFallbacks = await svc.GetEchipamenteAsync(
+            complexId: data.Complex1.Id,
+            terenId: 999_999,
+            tipSport: "Fotbal");
+        Assert.Empty(resultsWithFallbacks);
+    }
+
+    [Fact]
+    public async Task GetEchipamente_HttpEndpoint_NonExistentTerenId_ReturnsEmptyOk()
+    {
+        await SeedCompatibilityDataAsync();
+        using var client = _factory.CreateClient();
+
+        var response = await client.GetAsync("/api/echipamente?terenId=999999");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var payload = await response.Content.ReadFromJsonAsync<List<EchipamentDto>>();
+        Assert.NotNull(payload);
+        Assert.Empty(payload!);
     }
 }
